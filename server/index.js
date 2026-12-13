@@ -90,7 +90,7 @@ app.post("/api/chat", async (req, res) => {
   const username = String(req.body?.username || "Viewer").trim().slice(0, 24);
   const message = String(req.body?.message || "").trim().slice(0, 500);
   if (!message) return res.status(400).json({ error: "Message is required" });
-  const rows = await db(supabase.from("chat_messages").insert({ username, message }).select("id,username,message,created_at").single(), res);
+  const rows = await db(client.from("chat_messages").insert({ username, message }).select("id,username,message,created_at").single(), res);
   if (rows) res.status(201).json(rows);
 });
 
@@ -115,13 +115,13 @@ app.post("/api/videos", adminOnly, upload.single("video"), async (req, res) => {
   }
   const { data: maxRows } = await client.from("videos").select("position").order("position", { ascending: false }).limit(1);
   const position = (maxRows?.[0]?.position ?? -1) + 1;
-  const { data, error } = await supabase.from("videos").insert({
+  const { data, error } = await client.from("videos").insert({
     id, title: String(req.body.title || req.file.originalname).slice(0, 120),
     storage_path: storagePath, duration: Math.max(0, Number(req.body.duration) || 0),
     active: true, position
   }).select().single();
   if (error) {
-    await supabase.storage.from(bucket).remove([storagePath]);
+    await client.storage.from(bucket).remove([storagePath]);
     console.error(error);
     return res.status(500).json({ error: "Could not save video record" });
   }
@@ -134,7 +134,7 @@ app.patch("/api/videos/:id", adminOnly, async (req, res) => {
   if (typeof req.body.active === "boolean") changes.active = req.body.active;
   if (Number.isFinite(Number(req.body.position))) changes.position = Number(req.body.position);
   if (typeof req.body.title === "string") changes.title = req.body.title.slice(0, 120);
-  const data = await db(supabase.from("videos").update(changes).eq("id", req.params.id).select().single(), res);
+  const data = await db(client.from("videos").update(changes).eq("id", req.params.id).select().single(), res);
   if (data) res.json(data);
 });
 
@@ -142,10 +142,9 @@ app.delete("/api/videos/:id", adminOnly, async (req, res) => {
   const client = getSupabase(res); if (!client) return;
   const rows = await db(client.from("videos").select("storage_path").eq("id", req.params.id).single(), res);
   if (!rows) return;
-  const client = getSupabase(res); if (!client) return;
   const { error } = await client.from("videos").delete().eq("id", req.params.id);
   if (error) return res.status(500).json({ error: "Could not delete video" });
-  await supabase.storage.from(bucket).remove([rows.storage_path]);
+  await client.storage.from(bucket).remove([rows.storage_path]);
   res.status(204).end();
 });
 
