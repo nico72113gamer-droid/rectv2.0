@@ -1,55 +1,35 @@
 # REC TV
 
-REC TV is a browser-based, always-on video channel interface.
+REC TV is a website and API deployed together as one Cloudflare Worker.
 
-## Run it
+## Deploy the website and server together on Cloudflare
 
-1. Open the repository's **Settings → Pages**.
-2. Set the deployment source to **Deploy from a branch**.
-3. Select **main** and **/(root)**, then save.
-4. Open the published GitHub Pages URL.
+1. Create a Cloudflare account at https://dash.cloudflare.com/.
+2. Create a Supabase project at https://supabase.com/ for the persistent database and video files.
+3. In Supabase **SQL Editor**, run the complete contents of `server/schema.sql`.
+4. In Cloudflare, open **Workers & Pages → Create → Connect to Git** and select this repository.
+5. Set the build/deploy command to `npm install && npx wrangler deploy`. Leave the root directory blank (repository root).
+6. After the first deployment, open the Worker **Settings → Variables and Secrets** and add these secrets:
+   - `SUPABASE_URL`: Supabase project URL.
+   - `SUPABASE_SERVICE_ROLE_KEY`: Supabase service-role key (secret; never add to GitHub or the website).
+   - `ADMIN_PIN`: choose a new private admin PIN.
+   - `JWT_SECRET`: a long random secret (at least 32 random characters).
+   - Optional `SUPABASE_STORAGE_BUCKET`: `rec-tv-videos`.
+7. Redeploy after adding secrets.
+8. Open the Worker URL. The site is served from the same Worker as the API. Test the API at `https://YOUR-WORKER.workers.dev/api/health`.
 
-## Features in this starter version
+You can also deploy from your computer with Node.js installed: run `npm install`, then `npx wrangler login`, then `npm run deploy`.
 
-- Video player that advances through active videos and loops the playlist.
-- Admin control room (PIN: `0721`) for uploading videos, activating/deactivating videos, deleting videos, and changing queue order.
-- Daily deterministic shuffle at midnight in the configured channel timezone.
-- Viewer-facing upcoming list and schedule display.
-- User display name and timezone settings.
-- Chat username prompt and a basic local chat log.
+## What is in this repository
 
-## Important limitations
+- `public/index.html`: website assets served by Cloudflare.
+- `worker/index.js`: Cloudflare Worker API and static website entry point.
+- `wrangler.jsonc`: binds the website assets and routes `/api/*` to the Worker.
+- `server/schema.sql`: Supabase database and private video bucket setup.
+- `server/`: earlier Render backend files, retained for reference.
 
-This is a **single-browser prototype**, not a production multi-user streaming service.
+## Important current limitation
 
-- Uploaded video files are stored in that browser's IndexedDB. They are not uploaded to a server and will not appear on other visitors' devices.
-- Chat messages and preferences use browser local storage, so chat is not shared between visitors.
-- The admin PIN is checked in front-end JavaScript. It is visible to anyone inspecting the website and is not secure authentication.
-- The schedule is a local preview of the rotation, not a server-synchronized broadcast schedule. Actual start times depend on video durations and playback.
-- GitHub Pages only hosts static files. A shared service needs a backend (for example Supabase or Firebase), secure admin authentication, shared video/object storage, and realtime database updates.
+The Cloudflare deployment serves the website and API together, but the existing browser interface still uses its original browser-local video library, chat, and preferences. The API endpoints are in place; the website interface must still be updated to use those endpoints before visitor uploads and chat are synchronized across devices. Supabase is still needed for durable database and video storage; Cloudflare hosts the website and server code.
 
-Use only videos you have permission to stream. Browser autoplay may require the viewer to press Play.
-
-## Render backend setup (new)
-
-The repository now includes a Node.js API for Render:
-
-- `server/index.js` — API for shared videos, chat, channel settings, and admin-only changes.
-- `server/schema.sql` — database tables and private video-storage bucket setup.
-- `render.yaml` — Render Blueprint configuration.
-
-### Deploy
-
-1. Create a Supabase project at https://supabase.com/.
-2. In Supabase **SQL Editor**, run the complete contents of `server/schema.sql`.
-3. In Supabase **Project Settings → API**, copy the Project URL and the **service_role** key. Keep the service-role key private.
-4. In Render, choose **New → Blueprint**, connect this GitHub repository, and deploy using `render.yaml`.
-5. In the Render service's environment settings, set:
-   - `SUPABASE_URL` — your Supabase project URL.
-   - `SUPABASE_SERVICE_ROLE_KEY` — your private service-role key.
-   - `ADMIN_PIN` — choose a new, private admin PIN.
-   - `CORS_ORIGIN` — your published GitHub Pages site URL, for example `https://nico72113gamer-droid.github.io`.
-   - `JWT_SECRET` is generated by the Render Blueprint.
-6. After deployment, test `https://YOUR-RENDER-SERVICE.onrender.com/api/health`. It should return JSON with `"ok": true`.
-
-**Important:** The backend files are scaffolded, but the current `index.html` still uses browser-local storage. The website frontend must be connected to the deployed API before visitors' uploads, chat, and settings are shared across devices. Do not put the Supabase service-role key in `index.html`. Render's free web services may sleep when idle; the first request after sleep can take longer.
+The admin API uses a server-side PIN and signed tokens. Keep all Supabase service-role credentials and the JWT secret in Cloudflare Worker secrets only. Use only videos you have permission to stream.
