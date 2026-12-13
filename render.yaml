@@ -7,12 +7,6 @@ services:
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
-      - key: ADMIN_PIN
-        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGIN
